@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>Medical AI Summarizer</title>
+
+<link rel="stylesheet" href="style.css">
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+</head>
+
+<body>
+
+<div class="app">
+
+<h1>🧠 Medical Research Paper Summarizer</h1>
+
+<p class="subtitle">AI powered extractive + abstractive summarization</p>
+
+<textarea id="inputText" placeholder="Paste medical research paper text here..."></textarea>
+
+<button onclick="summarize()">Generate Summary</button>
+
+<div id="loader" class="loader"></div>
+
+<div class="cards">
+
+<div class="card">
+
+<h3>Extractive Summary</h3>
+
+<p id="extractive"></p>
+
+</div>
+
+<div class="card">
+
+<h3>Abstractive Summary</h3>
+
+<p id="abstractive"></p>
+
+</div>
+
+</div>
+
+</div>
+
+<script src="script.js"></script>
+
+</body>
+
+</html>
