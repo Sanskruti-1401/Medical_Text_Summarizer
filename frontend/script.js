@@ -1,42 +1,68 @@
-async function summarize(){
+async function generateSummary() {
+  const textArea = document.getElementById("inputText");
+  const fileInput = document.getElementById("fileInput");
+  const loader = document.getElementById("loaderScreen");
 
-const text = document.getElementById("inputText").value;
+  let text = textArea.value.trim();
 
-if(text.trim()===""){
-alert("Please enter text");
-return;
-}
+  loader.style.display = "flex";
 
-document.getElementById("loader").style.display="block";
+  try {
+    let response;
 
-try{
+    // If user uploads a PDF
+    if (fileInput.files.length > 0) {
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
 
-const response = await fetch("http://127.0.0.1:8000/summarize",{
+      response = await fetch("http://127.0.0.1:8000/upload_pdf", {
+        method: "POST",
+        body: formData,
+      });
 
-method:"POST",
+      const data = await response.json();
 
-headers:{
-"Content-Type":"application/json"
-},
+      // Show extracted text in textarea
+      textArea.value = data.extracted_text;
 
-body:JSON.stringify({text:text})
+      document.getElementById("extractive").innerText = data.extractive_summary;
 
-});
+      document.getElementById("abstractive").innerText =
+        data.abstractive_summary;
+    }
 
-const data = await response.json();
+    // If user pasted text
+    else {
+      if (!text) {
+        alert("Paste research text or upload PDF.");
+        loader.style.display = "none";
+        return;
+      }
 
-document.getElementById("extractive").innerText=data.extractive_summary;
+      response = await fetch("http://127.0.0.1:8000/summarize", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ text: text }),
+      });
 
-document.getElementById("abstractive").innerText=data.abstractive_summary;
+      const data = await response.json();
 
-}
+      document.getElementById("extractive").innerText = data.extractive_summary;
 
-catch(error){
+      document.getElementById("abstractive").innerText =
+        data.abstractive_summary;
+    }
+  } catch (error) {
+    console.error(error);
 
-alert("Backend not running");
+    document.getElementById("extractive").innerText =
+      "Error generating summary.";
 
-}
+    document.getElementById("abstractive").innerText =
+      "Error generating summary.";
+  }
 
-document.getElementById("loader").style.display="none";
-
+  loader.style.display = "none";
 }

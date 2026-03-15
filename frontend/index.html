@@ -1,54 +1,51 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
+  <head>
+    <title>Medical AI Summarizer</title>
 
-<head>
+    <link rel="stylesheet" href="style.css" />
 
-<title>Medical AI Summarizer</title>
+    <script src="https://cdn.jsdelivr.net/npm/tsparticles@2/tsparticles.bundle.min.js"></script>
+  </head>
 
-<link rel="stylesheet" href="style.css">
+  <body>
+    <div id="particles-js"></div>
 
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <div id="loaderScreen">
+      <div class="loader"></div>
+      <p>Analyzing research paper with AI...</p>
+    </div>
 
-</head>
+    <div class="container">
+      <h1>🧠 Medical AI Summarizer</h1>
 
-<body>
+      <textarea
+        id="inputText"
+        placeholder="Paste research paper text..."
+      ></textarea>
 
-<div class="app">
+      <div class="upload">
+        <label for="fileInput">Upload Paper</label>
+        <input type="file" id="fileInput" accept=".txt,.pdf" />
+      </div>
 
-<h1>🧠 Medical Research Paper Summarizer</h1>
+      <button onclick="generateSummary()">Generate AI Summary</button>
 
-<p class="subtitle">AI powered extractive + abstractive summarization</p>
+      <div class="results">
+        <div class="card">
+          <h3>Extractive Summary</h3>
 
-<textarea id="inputText" placeholder="Paste medical research paper text here..."></textarea>
+          <p id="extractive">Waiting for research text...</p>
+        </div>
 
-<button onclick="summarize()">Generate Summary</button>
+        <div class="card">
+          <h3>Abstractive Summary</h3>
 
-<div id="loader" class="loader"></div>
+          <p id="abstractive">Waiting for research text...</p>
+        </div>
+      </div>
+    </div>
 
-<div class="cards">
-
-<div class="card">
-
-<h3>Extractive Summary</h3>
-
-<p id="extractive"></p>
-
-</div>
-
-<div class="card">
-
-<h3>Abstractive Summary</h3>
-
-<p id="abstractive"></p>
-
-</div>
-
-</div>
-
-</div>
-
-<script src="script.js"></script>
-
-</body>
-
+    <script src="script.js"></script>
+  </body>
 </html>
