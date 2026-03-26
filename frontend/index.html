@@ -5,13 +5,15 @@
 
     <link rel="stylesheet" href="style.css" />
 
+    <!-- Particles background -->
     <script src="https://cdn.jsdelivr.net/npm/tsparticles@2/tsparticles.bundle.min.js"></script>
   </head>
 
   <body>
     <div id="particles-js"></div>
 
-    <div id="loaderScreen">
+    <!-- Loader -->
+    <div id="loaderScreen" style="display: none">
       <div class="loader"></div>
       <p>Analyzing research paper with AI...</p>
     </div>
@@ -19,33 +21,48 @@
     <div class="container">
       <h1>🧠 Medical AI Summarizer</h1>
 
+      <!-- Text Input -->
       <textarea
         id="inputText"
         placeholder="Paste research paper text..."
       ></textarea>
 
+      <!-- File Upload -->
       <div class="upload">
         <label for="fileInput">Upload Paper</label>
         <input type="file" id="fileInput" accept=".txt,.pdf" />
       </div>
 
+      <!-- Button -->
       <button onclick="generateSummary()">Generate AI Summary</button>
 
+      <!-- Results -->
       <div class="results">
         <div class="card">
           <h3>Extractive Summary</h3>
-
           <p id="extractive">Waiting for research text...</p>
         </div>
 
         <div class="card">
           <h3>Abstractive Summary</h3>
-
           <p id="abstractive">Waiting for research text...</p>
         </div>
       </div>
     </div>
 
+    <!-- Script -->
     <script src="script.js"></script>
+
+    <!-- OPTIONAL: particles config (safe if not used) -->
+    <script>
+      tsParticles.load("particles-js", {
+        particles: {
+          number: { value: 50 },
+          size: { value: 2 },
+          move: { speed: 1 },
+          opacity: { value: 0.5 },
+        },
+      });
+    </script>
   </body>
 </html>

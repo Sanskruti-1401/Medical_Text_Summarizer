@@ -1,149 +1,130 @@
 import re
 import nltk
+import torch
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
-from sumy.parsers.plaintext import PlaintextParser
-from sumy.nlp.tokenizers import Tokenizer
-from sumy.summarizers.text_rank import TextRankSummarizer
+import fitz
 
 nltk.download("punkt")
 
 # -----------------------------
-# LOAD AI MODEL
+# DEVICE (GPU ⚡)
+# -----------------------------
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+torch.set_grad_enabled(False)
+
+# -----------------------------
+# MODEL
 # -----------------------------
 model_name = "google/flan-t5-base"
 
 tokenizer = AutoTokenizer.from_pretrained(model_name)
-model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
+model = AutoModelForSeq2SeqLM.from_pretrained(model_name).to(device)
+
+if device.type == "cuda":
+    model = model.half()
+
+# -----------------------------
+# PDF TEXT EXTRACTION
+# -----------------------------
+def extract_pdf_text(file_path):
+    text = ""
+    doc = fitz.open(file_path)
+
+    for page in doc:
+        blocks = page.get_text("blocks")
+        blocks = sorted(blocks, key=lambda b: (b[1], b[0]))
+
+        for b in blocks:
+            text += b[4] + "\n"
+
+    return text
 
 
 # -----------------------------
-# CLEAN TEXT
+# CLEAN TEXT (FINAL)
 # -----------------------------
 def clean_text(text):
 
     text = text.replace("\n", " ")
 
-    # remove tables
-    text = re.sub(r"TABLE\s+\d+.*?(?=TABLE|\Z)", " ", text, flags=re.DOTALL)
+    # Fix broken words
+    text = re.sub(r"-\s+", "", text)
+    text = re.sub(r'([a-z])([A-Z])', r'\1 \2', text)
 
-    # remove references section
+    # Fix medical terms
+    text = re.sub(r"(\d{4})\s*n\s*Co\s*V", r"\1-nCoV", text)
+    text = re.sub(r"SARS\s*[-]?\s*Co\s*V", "SARS-CoV", text)
+    text = re.sub(r"MERS\s*[-]?\s*Co\s*V", "MERS-CoV", text)
+
+    # Remove author / affiliations
+    text = re.sub(r"Author.*?Abstract", "Abstract", text, flags=re.DOTALL)
+    text = re.sub(r"\(.*?\)", " ", text)
+
+    # Remove emails / downloads
+    text = re.sub(r"\S+@\S+", " ", text)
+    text = re.sub(r"Downloaded from.*?\d{4}", " ", text, flags=re.DOTALL)
+
+    # Remove references
     text = re.split(r"References", text)[0]
 
-    # fix spaced Abstract
-    text = re.sub(r"A\s*b\s*s\s*t\s*r\s*a\s*c\s*t", "Abstract", text)
-
-    # remove keywords
-    text = re.sub(r"Keywords:.*?(?=\.)", " ", text)
-
-    # remove figure captions
-    text = re.sub(r"Figure\s+\d+.*?(?=\.)", " ", text)
-
-    # remove table captions
-    text = re.sub(r"Table\s+\d+.*?(?=\.)", " ", text)
-
-    # remove author blocks
-    text = re.sub(r"Department of.*?(?=\.)", " ", text)
-
-    # remove equations
-    text = re.sub(r"\(.*?=\s*.*?\)", " ", text)
-
-    # remove citation numbers
-    text = re.sub(r"\[\d+\]", " ", text)
-
-    # remove broken OCR words like C O V I D
-    text = re.sub(r"\b(?:[A-Z]\s){3,}[A-Z]\b", " ", text)
-
-    # remove strange characters but keep numbers
+    # Clean junk
     text = re.sub(r"[^a-zA-Z0-9.,;%:() ]", " ", text)
-
-    # remove extra spaces
     text = re.sub(r"\s+", " ", text)
 
     return text.strip()
 
 
 # -----------------------------
-# SPLIT LONG TEXT
+# EXTRACT MAIN SECTION
 # -----------------------------
-def chunk_text(text, size=350):
+def extract_main_section(text):
 
-    sentences = nltk.sent_tokenize(text)
+    text_lower = text.lower()
 
-    chunks = []
-    chunk = ""
+    for key in ["abstract", "summary"]:
+        if key in text_lower:
+            idx = text_lower.find(key)
+            return text[idx:idx + 1200]
 
-    for sentence in sentences:
-
-        if len(chunk.split()) + len(sentence.split()) <= size:
-            chunk += " " + sentence
-        else:
-            if chunk.strip():
-                chunks.append(chunk.strip())
-            chunk = sentence
-
-    if chunk.strip():
-        chunks.append(chunk.strip())
-
-    return chunks
+    return text[:1000]
 
 
 # -----------------------------
 # EXTRACTIVE SUMMARY
 # -----------------------------
-def extractive_summary(text, sentences=4):
+def extractive_summary(text):
 
-    sentences_list = nltk.sent_tokenize(text)
+    sentences = nltk.sent_tokenize(text)
 
-    clean_sentences = []
+    selected = []
 
-    for s in sentences_list:
+    for s in sentences:
+        if len(s.split()) > 10:
+            selected.append(s.strip())
 
-        s = s.strip()
+    if not selected:
+        return " ".join(sentences[:3])
 
-        # remove short garbage sentences
-        if len(s.split()) < 12:
-            continue
-
-        # remove equation lines
-        if "=" in s or "Eq" in s or "∑" in s:
-            continue
-
-        # remove figure/table captions
-        if "Figure" in s or "Table" in s:
-            continue
-
-        # remove numeric table junk
-        if len(re.findall(r"\d", s)) > 8:
-            continue
-
-        # remove weird OCR like N o r m a l
-        if re.search(r"(?:[A-Za-z]\s){4,}", s):
-            continue
-
-        # remove affiliation lines
-        if "Department" in s or "University" in s:
-            continue
-
-        clean_sentences.append(s)
-
-    cleaned_text = " ".join(clean_sentences)
-
-    parser = PlaintextParser.from_string(cleaned_text, Tokenizer("english"))
-    summarizer = TextRankSummarizer()
-
-    summary = summarizer(parser.document, sentences)
-
-    result = " ".join(str(s) for s in summary)
-
-    return result.strip()
+    return " ".join(selected[:4])
 
 
 # -----------------------------
-# GENERATE AI SUMMARY
+# AI SUMMARY
 # -----------------------------
 def generate_summary(text):
 
-    prompt = "Summarize this research paper clearly and briefly: " + text
+    prompt = f"""
+Summarize this medical research paper.
+
+Format:
+Objective:
+Method:
+Results:
+Conclusion:
+
+Text:
+{text}
+"""
 
     inputs = tokenizer(
         prompt,
@@ -152,13 +133,13 @@ def generate_summary(text):
         max_length=512
     )
 
+    inputs = {k: v.to(device) for k, v in inputs.items()}
+
     outputs = model.generate(
         inputs["input_ids"],
-        max_length=120,
-        min_length=40,
-        num_beams=5,
-        repetition_penalty=2.5,
-        no_repeat_ngram_size=3,
+        max_length=150,
+        min_length=60,
+        num_beams=4,
         early_stopping=True
     )
 
@@ -166,37 +147,14 @@ def generate_summary(text):
 
 
 # -----------------------------
-# ABSTRACTIVE SUMMARY
-# -----------------------------
-def abstractive_summary(text):
-
-    chunks = chunk_text(text)
-
-    summaries = []
-
-    for chunk in chunks:
-
-        if len(chunk.split()) < 40:
-            continue
-
-        summaries.append(generate_summary(chunk))
-
-    combined = " ".join(summaries)
-
-    final_summary = generate_summary(combined)
-
-    return final_summary
-
-
-# -----------------------------
-# MAIN FUNCTION
+# MAIN
 # -----------------------------
 def summarize_medical_paper(text):
 
-    text = clean_text(text)
+    cleaned = clean_text(text)
+    focused = extract_main_section(cleaned)
 
-    extractive = extractive_summary(text)
-
-    abstractive = abstractive_summary(text)
+    extractive = extractive_summary(focused)
+    abstractive = generate_summary(focused)
 
     return extractive, abstractive
