@@ -5,6 +5,7 @@ from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 import fitz
 
 nltk.download("punkt")
+nltk.download("punkt_tab")
 
 # -----------------------------
 # DEVICE (GPU ⚡)

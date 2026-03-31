@@ -6,3 +6,4 @@ sentencepiece
 sumy
 nltk
 protobuf
+PyMuPDF
